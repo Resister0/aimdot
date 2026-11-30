@@ -232,7 +232,7 @@ fn run(send: &Send, shared: &Arc<Mutex<Shared>>, wake_r: &UnixStream) -> Result<
         })
         .map_err(|e| e.to_string())?;
     }
-    // The answer to BindShortcuts (the user confirmed / changed / cancelled KDE's dialog): the keys KDE uses.
+    // The answer to BindShortcuts (you confirmed / changed / cancelled KDE's dialog): the keys KDE uses.
     {
         let (send, keys, me) = (send.clone(), keys.clone(), me.clone());
         conn.add_match(MatchRule::new_signal("org.freedesktop.portal.Request", "Response"), move |_: (), _, msg| {

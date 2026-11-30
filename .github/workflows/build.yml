@@ -44,7 +44,14 @@ jobs:
         run: |
           V=$(cat ci/version.txt 2>/dev/null | tr -d ' \r\n'); [ -n "$V" ] || V="0.1.0"
           sed -i '0,/^version = "0.1.0"/s//version = "'"$V"'"/' Cargo.toml
-          sed -i 's/Version="1\.0\.0\.0"/Version="'"$V"'.0"/' gamebar-widget/Package.appxmanifest
+          # the MSIX takes 4 plain numbers: Stable 1.0.8 = 1.0.8.0; a test build 1.0.8-beta.2 = 1.0.7.2 (above 1.0.7.0,
+          # below the 1.0.8.0 it leads up to, 24 Nov 2026). x.y.0-beta.n can't go below x.y.0.0: it gets x.y.0.0 too.
+          case "$V" in
+            *-*.*) B=${V%%-*}; N=${V##*.}; IFS=. read -r A M C <<< "$B"
+                   if [ "$C" -gt 0 ]; then MV="$A.$M.$((C - 1)).$N"; else MV="$B.0"; fi ;;
+            *) MV="$V.0" ;;
+          esac
+          sed -i 's/Version="1\.0\.0\.0"/Version="'"$MV"'"/' gamebar-widget/Package.appxmanifest
           echo "AIMDOT_VERSION=$V" >> "$GITHUB_ENV"
           grep -m1 '^version' Cargo.toml; grep -m1 'Version="' gamebar-widget/Package.appxmanifest
       - name: Build
@@ -368,3 +375,17 @@ jobs:
           $CHANNEL build - Aimdot copies set to the $CHANNEL update channel (Settings > About > Updates) get it as an update. Everyone else: download the normal version from sonela.app/aimdot.
           Windows build: ${{ needs.windows.result }} / Linux build: ${{ needs.linux.result }}"
           fi
+      - name: Announce on Discord
+        # 24 Nov 2026: stable releases are posted in the Echo Discord's #updates too, like Echo's own. Secret
+        # DISCORD_WEBHOOK = a webhook of that channel named "Sonela Aimdot" with Aimdot's icon (Discord shows that name and
+        # picture); not set -> skipped. Beta / dev and "#" internal builds are never posted. Never fails the release.
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          [ -n "$DISCORD_WEBHOOK" ] || { echo "DISCORD_WEBHOOK not set - skipping"; exit 0; }
+          [ "$CHANNEL" = "stable" ] || { echo "$CHANNEL build - no Discord post"; exit 0; }
+          V=$(cat ci/version.txt 2>/dev/null | tr -d ' \r\n'); msg=$(git log -1 --pretty=%s)
+          case "$msg" in "#"*) echo "internal build - no Discord post"; exit 0 ;; esac
+          jq -n --arg v "$V" --arg m "$msg" '{embeds: [{title: ("Aimdot " + $v + " is out"), url: "https://sonela.app/aimdot", color: 15690316,
+            description: ($m + "\n\nAimdot updates itself. New here? https://sonela.app/aimdot")}]}' > discord.json
+          curl -sS -f -X POST -H "Content-Type: application/json" --data @discord.json "$DISCORD_WEBHOOK" || echo "::warning::Discord post failed"

@@ -95,15 +95,18 @@ pub fn set_channel(ch: &str, code: &str) -> std::io::Result<()> {
 
 /// a > b for "x.y.z" versions (anything after - or + is ignored).
 pub fn ver_gt(a: &str, b: &str) -> bool {
-    let p = |s: &str| -> Vec<u64> { s.trim().trim_start_matches('v').split(['.', '-', '+']).take(3).map(|x| x.parse().unwrap_or(0)).collect() };
-    let (x, y) = (p(a), p(b));
-    for i in 0..3 {
-        let (u, w) = (x.get(i).copied().unwrap_or(0), y.get(i).copied().unwrap_or(0));
-        if u != w {
-            return u > w;
-        }
-    }
-    false
+    ver_key(a) > ver_key(b)
+}
+
+/// 1.0.8 -> (1, 0, 8, MAX); a beta / dev build 1.0.8-dev.3 -> (1, 0, 8, 3): OLDER than the Stable 1.0.8 it leads up
+/// to, newer than 1.0.7 (24 Nov 2026, like Echo's; ci/build.yml names them). Beta and dev share one count.
+fn ver_key(s: &str) -> (u64, u64, u64, u64) {
+    let s = s.trim().trim_start_matches('v');
+    let s = s.split('+').next().unwrap_or("");
+    let (core, pre) = s.split_once('-').map_or((s, None), |(c, p)| (c, Some(p)));
+    let n: Vec<u64> = core.split('.').take(3).map(|x| x.parse().unwrap_or(0)).collect();
+    let pre = pre.map_or(u64::MAX, |p| p.rsplit('.').next().and_then(|x| x.parse().ok()).unwrap_or(0));
+    (n.first().copied().unwrap_or(0), n.get(1).copied().unwrap_or(0), n.get(2).copied().unwrap_or(0), pre)
 }
 
 /// What the last check found (`update.ini`). `version` empty = up to date.
@@ -287,6 +290,13 @@ mod tests {
         assert!(!ver_gt("0.1.3", "0.1.3"));
         assert!(!ver_gt("0.1.2", "0.1.3"));
         assert!(ver_gt("v0.2.0", "0.1.3-dev"));
+        // test builds named after their Stable (24 Nov 2026)
+        assert!(ver_gt("1.0.8-beta.1", "1.0.7"));
+        assert!(ver_gt("1.0.8", "1.0.8-dev.9"));
+        assert!(ver_gt("1.0.8-dev.2", "1.0.8-beta.1"));
+        assert!(ver_gt("1.0.9-dev.1", "1.0.8"));
+        assert!(!ver_gt("1.0.8-dev.1", "1.0.8"));
+        assert!(!ver_gt("1.0.7", "1.0.8-beta.1"));
     }
 
     #[test]

@@ -1,4 +1,4 @@
-// Echo's 52 px title bar (Echo's prototype-native/ui/app.slint, "Chat A"): logo + name, status pill, hotkey chip,
+// Echo's 52 px title bar (Echo's prototype-native/ui/app.slint): logo + name, status pill, hotkey chip,
 // buttons, own window buttons. Only looks + clicks here; app.slint feeds it from S.
 import { TipArea } from "theme.slint";
 import { T, Ic, Btn, Switch, Pill, Kbd, IconBtn, WinBtn } from "theme.slint";
@@ -110,7 +110,8 @@ export component TopBar inherits Rectangle {
         }
         Text {
             text: "Aimdot";
-            width: self.preferred-width + 8px;
+            // wide enough that the divider after it sits right over the left rail's edge (rail 200 px)
+            width: max(self.preferred-width + 8px, 139px);
             font-size: 17px;
             font-weight: 700 + T.fw;
             color: T.text;

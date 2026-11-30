@@ -925,8 +925,8 @@ component SettingsPage inherits FocusScope {
         Rectangle {
             width: 196px;
             Rectangle {
-                x: parent.width - 1px;
-                width: 1px;
+                x: parent.width - 1phx;
+                width: 1phx;
                 background: T.line;
             }
             VerticalLayout {
@@ -1131,9 +1131,10 @@ export component AppWindow inherits Window {
             Rectangle {
                 width: 200px;
                 background: T.rail;
+                // one screen pixel wide like the other lines, also at a bigger UI scale
                 Rectangle {
-                    x: parent.width - 1px;
-                    width: 1px;
+                    x: parent.width - 1phx;
+                    width: 1phx;
                     background: T.line;
                 }
                 VerticalLayout {
@@ -1178,7 +1179,7 @@ export component AppWindow inherits Window {
                 width: 300px;
                 background: T.rail;
                 Rectangle {
-                    width: 1px;
+                    width: 1phx;
                     x: 0;
                     background: T.line;
                 }

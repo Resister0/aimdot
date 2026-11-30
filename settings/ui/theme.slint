@@ -297,25 +297,37 @@ export component NavBtn inherits Rectangle {
     callback clicked;
     opacity: root.faded ? 0.5 : 1;
     animate opacity { duration: T.fade; }
-    // Echo's rail rows: accent wash + thin accent edge on hover, a bit more when open; 0.98 while pressed
+    // like Echo's lists: the open row has an accent wash fading to the right + an accent line at the left;
+    // the mouse-over glow comes in fast and fades out slowly, so moving up and down the list leaves a soft trail
     height: 38px;
-    border-radius: T.r-btn;
-    border-width: 1px;
-    background: on ? T.accent.with-alpha(0.10) : ta.has-hover ? T.accent.with-alpha(0.06) : transparent;
-    border-color: on ? T.accent.with-alpha(0.22) : ta.has-hover ? T.accent.with-alpha(0.32) : transparent;
-    animate background, border-color { duration: 200ms; enabled: !T.rgb-live; }
+    border-top-right-radius: T.r-btn;
+    border-bottom-right-radius: T.r-btn;
+    background: on ? @linear-gradient(90deg, T.accent.with-alpha(0.25) 0%, T.accent.with-alpha(0.03) 100%) : transparent;
     transform-scale: ta.pressed ? 0.98 : 1;
     animate transform-scale { duration: T.press; }
+    property <bool> glow: !root.on && ta.has-hover;
+    // a click hands over to the accent at once: the gray glow and line only trail behind rows you left
+    property <color> ink: root.on || root.glow ? T.text : T.muted;
+    animate ink { duration: root.glow || root.on ? 70ms : 520ms; easing: ease-out; }
+    Rectangle {
+        border-top-right-radius: T.r-btn;
+        border-bottom-right-radius: T.r-btn;
+        background: @linear-gradient(90deg, T.text.with-alpha(0.09) 0%, T.text.with-alpha(0) 100%);
+        opacity: root.glow ? 1 : 0;
+        animate opacity { duration: root.glow ? 70ms : root.on ? 0ms : 520ms; easing: ease-out; }
+    }
+    if root.on: Rectangle {
+        x: 0;
+        width: 2px;
+        background: T.accent;
+    }
+    // the mouse-over line is a faint copy of the open one (same place and height), so a click only makes it brighter
     Rectangle {
         x: 0;
-        y: 10px;
         width: 2px;
-        height: parent.height - 20px;
-        border-top-right-radius: 3px;
-        border-bottom-right-radius: 3px;
-        background: T.accent.with-alpha(0.9);
-        opacity: root.on ? 1 : 0;
-        animate opacity { duration: 200ms; }
+        background: T.accent.with-alpha(0.4);
+        opacity: root.glow ? 1 : 0;
+        animate opacity { duration: root.glow ? 70ms : root.on ? 0ms : 520ms; easing: ease-out; }
     }
     HorizontalLayout {
         padding-left: 12px;
@@ -325,12 +337,12 @@ export component NavBtn inherits Rectangle {
             width: 16px;
             height: 16px;
             commands: root.icon;
-            stroke: root.on || ta.has-hover ? T.text : T.muted;
+            stroke: root.ink;
         }
         Text {
             text: root.label;
             font-size: 14px;
-            color: root.on || ta.has-hover ? T.text : T.muted;
+            color: root.ink;
             vertical-alignment: center;
         }
     }

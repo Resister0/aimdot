@@ -1201,7 +1201,7 @@ pub fn init(ui: &AppWindow) {
             status(msg, false);
             return;
         }
-        // animated: the whole strip + (frames, fps), so a friend gets the animation too
+        // animated: the whole strip + (frames, fps), so whoever pastes it gets the animation too
         let code = st(|s| {
             let k = s.p.frame_count();
             if k > 1 {
