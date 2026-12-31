@@ -32,7 +32,7 @@ minisign-verify = "0.2"
 base64 = "0.22"
 
 # The HTTPS part (ring needs a C compiler): every real build, but not the windows-gnu type check from Linux
-# (CLAUDE.md "Windows check" - no mingw gcc there; real Windows builds are MSVC). update.rs has a stub for it.
+# (no mingw gcc there; real Windows builds are MSVC). update.rs has a stub for it.
 [target.'cfg(not(all(windows, target_env = "gnu")))'.dependencies]
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "system-proxy"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }

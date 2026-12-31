@@ -224,7 +224,7 @@ fn open(p: &Path) -> Option<std::fs::File> {
     is_keyboard(f.as_raw_fd()).then_some(f)
 }
 
-fn inotify() -> Option<OwnedFd> {
+pub(super) fn inotify() -> Option<OwnedFd> {
     let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
     if fd < 0 {
         return None;
@@ -237,7 +237,7 @@ fn inotify() -> Option<OwnedFd> {
 }
 
 /// Names of the files the inotify events are about (nothing else is in /dev/input's events).
-fn inotify_names(fd: i32) -> Vec<String> {
+pub(super) fn inotify_names(fd: i32) -> Vec<String> {
     let mut v = Vec::new();
     let mut buf = [0u8; 4096];
     loop {

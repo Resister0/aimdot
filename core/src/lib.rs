@@ -19,6 +19,7 @@ pub mod paths;
 pub mod presets_more;
 pub mod share;
 pub mod update;
+pub mod updswap;
 
 #[cfg(test)]
 mod tests;

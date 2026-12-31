@@ -591,7 +591,7 @@ fn open_shot(path: &std::path::Path) {
         s.shot_apply();
         s.edited();
     });
-    status("Click the crosshair's color in the small picture if the guess is wrong, then \"Keep\"", true);
+    status("Click the crosshair's colour in the small picture if the guess is wrong, then \"Keep\"", true);
 }
 
 thread_local! {

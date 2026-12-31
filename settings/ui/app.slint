@@ -530,8 +530,8 @@ component DesignerPage inherits VerticalLayout {
         }
     }
     Card {
-        title: "Color";
-        ColorRow { label: "Crosshair color"; key: "color"; value: S.p.color; rgb-key: "rainbow"; rgb: S.p.rainbow; }
+        title: "Colour";
+        ColorRow { label: "Crosshair colour"; key: "color"; value: S.p.color; rgb-key: "rainbow"; rgb: S.p.rainbow; }
         SRow { label: "Opacity"; key: "opacity"; value: S.p.opacity; lo: 0.05; hi: 1; step: 0.01; unit: 1; }
         Rainbow { }
     }
@@ -588,7 +588,7 @@ component DesignerPage inherits VerticalLayout {
         toggled(v) => { S.flag("outline", v); }
         if S.p.outline: VerticalLayout {
             SRow { label: "Thickness"; key: "outline_thick"; value: S.p.outline-thick; lo: 1; hi: 6; }
-            ColorRow { label: "Outline color"; key: "outline_color"; value: S.p.outline-color; }
+            ColorRow { label: "Outline colour"; key: "outline_color"; value: S.p.outline-color; }
             SRow { label: "Opacity"; key: "outline_opacity"; value: S.p.outline-opacity; lo: 0; hi: 1; step: 0.01; unit: 1; }
             if S.is-windows: SwRow { label: "Smart outline"; sub: "The outline turns black on bright backgrounds and white on dark ones. Windows only."; key: "app.smart_outline"; on: S.smart-outline; }
         }

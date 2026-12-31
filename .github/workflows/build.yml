@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   windows:
-    if: github.repository == 'Resister0/aimdot'
+    if: (github.repository == 'Resister0/aimdot' || github.repository == 'sonela-app/aimdot')
     # ⚠ the Game Bar widget needs Visual Studio's UWP tools; if the widget step says they are missing on
     # windows-latest, change this to windows-2022
     runs-on: windows-latest
@@ -117,7 +117,7 @@ jobs:
             "Free software under the GNU GPL v3 or later (LICENSE). Source: https://github.com/Resister0/aimdot" > pack/Aimdot/README.txt
           (cd pack && 7z a -tzip -mx=9 ../Aimdot-Windows.zip Aimdot >/dev/null)
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            npx --yes @tauri-apps/cli@2 signer sign Aimdot-Windows.zip
+            npx --yes @tauri-apps/cli@2.13.1 signer sign Aimdot-Windows.zip
             test -s Aimdot-Windows.zip.sig
           else
             echo "no update signature (secret AIMDOT_SIGNING_KEY not set)"
@@ -184,14 +184,14 @@ jobs:
             SIGN='"signCommand":{"cmd":"'"$ST"'","args":["sign","/sha1","'"$CERT_SHA1"'","/tr","http://time.certum.pl","/td","SHA256","/fd","SHA256","%1"]},'
           fi
           # the bundler looks for target/release/aimdot.exe in the cargo target folder: the workspace's
-          CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" npx --yes @tauri-apps/cli@2 bundle --bundles nsis \
+          CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" npx --yes @tauri-apps/cli@2.13.1 bundle --bundles nsis \
             --config '{"version":"'"$V"'","bundle":{"resources":{'"$RES"'},"windows":{'"$SIGN"'"webviewInstallMode":{"type":"skip"}}}}'
           cp "$GITHUB_WORKSPACE"/target/release/bundle/nsis/*-setup.exe ../Aimdot-Setup.exe
           if [ -n "$SIGN" ]; then
             MSYS_NO_PATHCONV=1 "$ST" verify /pa ../Aimdot-Setup.exe || echo "::warning::Aimdot-Setup.exe signature doesn't verify"
           fi
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            (cd .. && npx --yes @tauri-apps/cli@2 signer sign Aimdot-Setup.exe && test -s Aimdot-Setup.exe.sig)
+            (cd .. && npx --yes @tauri-apps/cli@2.13.1 signer sign Aimdot-Setup.exe && test -s Aimdot-Setup.exe.sig)
           else
             echo "no update signature (secret AIMDOT_SIGNING_KEY not set) - the setup won't be offered as an auto-update"
           fi
@@ -212,7 +212,7 @@ jobs:
           if-no-files-found: warn
 
   linux:
-    if: github.repository == 'Resister0/aimdot'
+    if: (github.repository == 'Resister0/aimdot' || github.repository == 'sonela-app/aimdot')
     # Ubuntu 22.04 = older system libraries, so the build also runs on newer distros (Fedora / Nobara, Arch, Ubuntu 24...)
     runs-on: ubuntu-22.04
     steps:
@@ -279,10 +279,14 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.AIMDOT_SIGNING_KEY_PASSWORD }}
         run: |
           T=$RUNNER_TEMP/appimage; rm -rf "$T" AppDir Aimdot-x86_64.AppImage*; mkdir -p "$T/stage"
-          # linuxdeploy pinned + fingerprint (same file as Echo's build); appimagetool = the continuous build
+          # linuxdeploy pinned + fingerprint (same file as Echo's build); appimagetool and the AppImage's front part = the fixed
+          # releases Lasso ships with (the "continuous" files change under the same name, and nothing checked them here)
           curl -fsSL --retry 3 -o "$T/linuxdeploy" https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
           echo "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  $T/linuxdeploy" | sha256sum -c -
-          curl -fsSL --retry 3 -o "$T/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          curl -fsSL --retry 3 -o "$T/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $T/appimagetool" | sha256sum -c -
+          curl -fsSL --retry 3 -o "$T/runtime" https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          echo "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  $T/runtime" | sha256sum -c -
           chmod +x "$T/linuxdeploy" "$T/appimagetool"
           # the id = the settings window's Wayland app_id / X11 class (settings/src/main.rs APP_ID): desktop file +
           # icon must have exactly that name, or KDE / GNOME show no icon (same as scripts/install-dev-linux.sh)
@@ -304,7 +308,7 @@ jobs:
           if ldd AppDir/usr/lib/libxkbcommon-x11.so.0 | grep 'not found'; then echo "bundled libxkbcommon-x11 misses libraries"; exit 1; fi
           readelf -d AppDir/usr/bin/aimdot-settings | grep -qE 'R(UN)?PATH.*\$ORIGIN/\.\./lib' || { echo "aimdot-settings has no \$ORIGIN/../lib RUNPATH - bundled libraries would not be found"; exit 1; }
           ls AppDir/usr/lib; du -sh AppDir
-          ARCH=x86_64 "$T/appimagetool" --no-appstream -u "$INFO" AppDir Aimdot-x86_64.AppImage
+          ARCH=x86_64 "$T/appimagetool" --no-appstream --runtime-file "$T/runtime" -u "$INFO" AppDir Aimdot-x86_64.AppImage
           chmod +x Aimdot-x86_64.AppImage
           # read the update information - don't RUN the AppImage (it would start Aimdot on a runner without a display)
           objcopy --dump-section .upd_info="$T/upd_info" Aimdot-x86_64.AppImage /dev/null
@@ -312,7 +316,7 @@ jobs:
           case "$info" in gh-releases-zsync*) echo "update information: $info" ;; *) echo "no update information: '$info'"; exit 1 ;; esac
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
             # minisign signature (base64, Tauri signer format) - the future updater checks it; also for checking by hand
-            npx --yes @tauri-apps/cli@2 signer sign Aimdot-x86_64.AppImage
+            npx --yes @tauri-apps/cli@2.13.1 signer sign Aimdot-x86_64.AppImage
             test -s Aimdot-x86_64.AppImage.sig
           else
             echo "no update signature (secret AIMDOT_SIGNING_KEY not set)"
@@ -331,16 +335,86 @@ jobs:
             Aimdot-x86_64.AppImage.zsync
           if-no-files-found: warn
 
+  # The finished files are checked before anybody gets them (23 Dec 2026, the same as Echo's): a release can be green
+  # while the signing failed, and an unsigned update is one nobody's Aimdot installs.
+  smoke-windows:
+    needs: [windows]
+    if: (github.repository == 'Resister0/aimdot' || github.repository == 'sonela-app/aimdot')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: windows
+          path: out
+      - name: Signed (Authenticode) - the installer and the portable copy
+        shell: pwsh
+        run: |
+          Expand-Archive out/Aimdot-Windows.zip -DestinationPath out/portable
+          $bad = 0
+          foreach ($f in @("out/Aimdot-Setup.exe", "out/portable/Aimdot/aimdot.exe", "out/portable/Aimdot/aimdot-settings.exe")) {
+            $s = Get-AuthenticodeSignature $f
+            Write-Host "$f : $($s.Status)"
+            if ($s.Status -ne "Valid") { Write-Host "::error::$f is not validly signed ($($s.Status))"; $bad = 1 }
+          }
+          exit $bad
+      - name: The update signatures (.sig) match
+        shell: bash
+        env:
+          UPDATE_PUBKEY: ${{ vars.AIMDOT_UPDATE_PUBKEY }}
+        run: |
+          choco install minisign -y --no-progress >/dev/null 2>&1 || true
+          bash ci/check-sig.sh out/Aimdot-Setup.exe
+          bash ci/check-sig.sh out/Aimdot-Windows.zip
+
+  smoke-linux:
+    needs: [linux]
+    if: (github.repository == 'Resister0/aimdot' || github.repository == 'sonela-app/aimdot')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: linux
+          path: out
+      - name: The update signature (.sig) matches the AppImage
+        env:
+          UPDATE_PUBKEY: ${{ vars.AIMDOT_UPDATE_PUBKEY }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq minisign >/dev/null 2>&1 || true
+          bash ci/check-sig.sh out/Aimdot-x86_64.AppImage
+      - name: The AppImage starts (no real screen, a scratch home)
+        # only a warning until it was seen to work on this machine; then "warning" below becomes "error" with an exit 1
+        run: |
+          sudo apt-get install -y -qq xvfb xauth dbus-x11 libegl1 libgl1 libxkbcommon-x11-0 libfontconfig1 libxcursor1 libxi6 libxrandr2 >/dev/null || true
+          chmod +x out/Aimdot-x86_64.AppImage
+          H=$(mktemp -d); mkdir -m 700 "$H/run"
+          set +e
+          HOME=$H XDG_CONFIG_HOME=$H/.config XDG_DATA_HOME=$H/.local/share XDG_CACHE_HOME=$H/.cache XDG_RUNTIME_DIR=$H/run \
+            AIMDOT_UPDATE_URL=http://127.0.0.1:9 APPIMAGE_EXTRACT_AND_RUN=1 \
+            timeout 20 xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- out/Aimdot-x86_64.AppImage > $H/out.txt 2>&1
+          rc=$?
+          set -e
+          # 124 = still running after 20 s (timeout stopped it) = it started; 0 = it quit cleanly
+          echo "exit code $rc"; tail -n 30 $H/out.txt
+          if [ "$rc" != 124 ] && [ "$rc" != 0 ]; then echo "::warning::the AppImage stopped by itself (exit $rc)"; fi
+
   release:
-    # publishes whatever built (one OS failing doesn't block the other)
-    needs: [windows, linux]
-    if: always() && (needs.windows.result == 'success' || needs.linux.result == 'success')
+    # publishes whatever built AND passed its check (one OS failing doesn't block the other)
+    needs: [windows, linux, smoke-windows, smoke-linux]
+    if: always() && ((needs.windows.result == 'success' && needs.smoke-windows.result == 'success') || (needs.linux.result == 'success' && needs.smoke-linux.result == 'success'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: out
+      - name: Leave out an OS whose check failed
+        run: |
+          if [ "${{ needs.smoke-windows.result }}" != "success" ]; then echo "::warning::no Windows files in this release (check: ${{ needs.smoke-windows.result }})"; rm -rf out/windows; fi
+          if [ "${{ needs.smoke-linux.result }}" != "success" ]; then echo "::warning::no Linux files in this release (check: ${{ needs.smoke-linux.result }})"; rm -rf out/linux; fi
       - name: Publish as the channel's release ("latest" = stable, "beta", "dev")
         env:
           GH_TOKEN: ${{ github.token }}

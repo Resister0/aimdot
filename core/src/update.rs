@@ -120,6 +120,8 @@ pub struct State {
     pub checked: u64,
     /// last failure ("" = the last check worked)
     pub error: String,
+    /// the server says: this version the old way (Windows, updswap.rs)
+    pub no_swap: bool,
 }
 
 impl State {
@@ -172,6 +174,7 @@ pub fn read() -> State {
             "signature" => s.signature = v,
             "checked" => s.checked = v.trim().parse().unwrap_or(0),
             "error" => s.error = v,
+            "swap" => s.no_swap = v.trim() == "0",
             _ => {}
         }
     }
@@ -185,13 +188,14 @@ pub fn write(s: &State) -> std::io::Result<()> {
         std::fs::create_dir_all(d)?;
     }
     let text = format!(
-        "# Aimdot update check (written by aimdot-settings; safe to delete)\nversion={}\nnotes={}\nurl={}\nsignature={}\nchecked={}\nerror={}\n",
+        "# Aimdot update check (written by aimdot-settings; safe to delete)\nversion={}\nnotes={}\nurl={}\nsignature={}\nchecked={}\nerror={}\nswap={}\n",
         esc(&s.version),
         esc(&s.notes),
         esc(&s.url),
         esc(&s.signature),
         s.checked,
-        esc(&s.error)
+        esc(&s.error),
+        u8::from(!s.no_swap)
     );
     let tmp = p.with_extension(format!("tmp{}", std::process::id()));
     std::fs::write(&tmp, text)?;
@@ -253,6 +257,53 @@ fn spawn_settings(arg: &str, done: impl FnOnce() + Send + 'static) {
     }
 }
 
+// ----- an update on Windows that looks like a restart (updswap.rs) -----
+
+/// The new overlay started by an update: wait until the old one has quit instead of only waking it
+const REPLACE_ENV: &str = "AIMDOT_REPLACE";
+/// the file the new overlay leaves as its first sign (updswap.rs `HERE`)
+const SIGN_ENV: &str = "AIMDOT_SIGN";
+pub const APP: crate::updswap::App = crate::updswap::App { name: "Aimdot", exe: "aimdot.exe", others: &["aimdot-settings.exe"] };
+
+/// The folder Aimdot-Setup.exe installed this copy into (Windows)
+pub fn installed() -> Option<PathBuf> {
+    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    (cfg!(windows) && dir.join("uninstall.exe").exists()).then_some(dir)
+}
+
+/// The overlay's start: an exchange of the files that a power cut ended in the middle, and what the version before left behind
+pub fn mend() {
+    let Some(dir) = installed() else { return };
+    if let Some(said) = crate::updswap::mend(&dir) {
+        crate::log::line("update", &said);
+        crate::updswap::listed(&APP, crate::VERSION);
+    }
+    crate::updswap::clean(&dir, None);
+}
+
+/// The new overlay's start: `sign` is the file that says it got this far
+pub fn new_overlay(dir: &std::path::Path, sign: &std::path::Path) -> std::process::Command {
+    let mut c = std::process::Command::new(dir.join(APP.exe));
+    c.arg("--tray").env(REPLACE_ENV, "1").env(SIGN_ENV, sign);
+    c
+}
+
+/// In the new overlay: leaves the sign. true = an update started it, so the old one is about to quit
+pub fn say_here() -> bool {
+    if let Some(sign) = std::env::var_os(SIGN_ENV) {
+        std::env::remove_var(SIGN_ENV);
+        let _ = std::fs::write(sign, "1");
+    }
+    let replaces = std::env::var_os(REPLACE_ENV).is_some();
+    std::env::remove_var(REPLACE_ENV);
+    replaces
+}
+
+/// `"swap": false` in the server's answer: this version goes the old way
+pub fn swap_off(body: &str) -> bool {
+    body.replace([' ', '\n'], "").contains("\"swap\":false")
+}
+
 /// The string value of `"key": "..."` in a flat JSON object (the server's answer; no JSON crate in core).
 pub fn json_str(body: &str, key: &str) -> Option<String> {
     let pat = format!("\"{key}\"");
@@ -282,6 +333,13 @@ pub fn json_str(body: &str, key: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_server_can_send_a_version_the_old_way() {
+        assert!(swap_off(r#"{"version": "2.0.0", "swap": false, "url": "x"}"#));
+        assert!(!swap_off(r#"{"version":"2.0.0","swap":true}"#) && !swap_off(r#"{"version":"2.0.0"}"#));
+        assert!(!swap_off(r#"{"notes":"we wrote \"swap\":false here"}"#), "a sentence in the notes");
+    }
 
     #[test]
     fn versions() {

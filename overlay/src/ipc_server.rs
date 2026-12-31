@@ -84,13 +84,7 @@ pub fn tell_running(kind: &str) -> bool {
     #[cfg(not(windows))]
     let s = std::os::unix::net::UnixStream::connect(paths::socket_path()).ok();
     #[cfg(windows)]
-    let s = (|| {
-        let text = std::fs::read_to_string(paths::port_file()).ok()?;
-        let (port, token) = text.trim().split_once(' ')?;
-        let mut s = std::net::TcpStream::connect(("127.0.0.1", port.parse::<u16>().ok()?)).ok()?;
-        ipc::write_msg(&mut s, "hello", token).ok()?;
-        Some(s)
-    })();
+    let s = ipc::connect();
     match s {
         Some(mut s) => ipc::write_msg(&mut s, kind, "").is_ok(),
         None => false,

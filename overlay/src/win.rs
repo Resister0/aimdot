@@ -1336,12 +1336,24 @@ fn mutex_name() -> String {
 
 pub fn run(tray_only: bool, autostart: bool) {
     install_panic_hook();
+    crosshair_core::update::mend();
+    let replaces = crosshair_core::update::say_here();
     unsafe {
         SetProcessDpiAwarenessContext(-4); // per-monitor v2: monitor rectangles in real pixels
 
         // Single instance: a second start shows the running overlay's settings window (nothing with --tray).
-        CreateMutexW(null(), 0, wide(&mutex_name()).as_ptr());
-        if GetLastError() == ERROR_ALREADY_EXISTS {
+        // Started by an update: the old one is about to quit, so wait for it (20 s at most).
+        let name = wide(&mutex_name());
+        let mut mutex = CreateMutexW(null(), 0, name.as_ptr());
+        let mut there = GetLastError() == ERROR_ALREADY_EXISTS;
+        let t = Instant::now();
+        while there && replaces && t.elapsed() < Duration::from_secs(20) {
+            CloseHandle(mutex);
+            std::thread::sleep(Duration::from_millis(10));
+            mutex = CreateMutexW(null(), 0, name.as_ptr());
+            there = GetLastError() == ERROR_ALREADY_EXISTS;
+        }
+        if there {
             if !tray_only {
                 ipc_server::tell_running("open");
             }

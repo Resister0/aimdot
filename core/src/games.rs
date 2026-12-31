@@ -129,6 +129,43 @@ mod tests {
     }
 
     #[test]
+    fn ending_in_a_game_keeps_the_crosshair_from_before() {
+        use crate::config::Profile;
+        let (mut m, dir) = model("ending");
+        let mine = Profile { outer: true, dot_size: 7.0, ..Profile::default() };
+        m.profiles = vec![("Pro".into(), Profile { circle: true, ..Profile::default() })];
+        m.cur = mine.clone();
+        m.set_game_rule("cs2", Some("Pro"));
+        assert!(m.game_focus(&["cs2".into()]));
+        m.save();
+        let again = crate::model::Model::new(dir.clone(), crate::load_png);
+        assert_eq!((again.set.active_profile.as_str(), &again.cur), ("", &mine));
+        assert_eq!(again.profiles.len(), 1);
+        // changed by hand in the game: that one is kept
+        m.cur.dot_size = 9.0;
+        m.save();
+        assert_eq!(crate::model::Model::new(dir.clone(), crate::load_png).cur.dot_size, 9.0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_damaged_settings_file_keeps_its_profiles() {
+        let (mut m, dir) = model("damaged");
+        m.profiles = vec![("Mine".into(), crate::config::Profile::default())];
+        m.save();
+        let path = dir.join("config.ini");
+        let mut bytes = std::fs::read(&path).unwrap();
+        bytes.extend_from_slice(b"; \xff\xfe\n");
+        std::fs::write(&path, &bytes).unwrap();
+        let mut again = crate::model::Model::new(dir.clone(), crate::load_png);
+        assert_eq!(again.profiles.len(), 1, "everything else in the file still counts");
+        again.set.overlay_on = !again.set.overlay_on;
+        again.save();
+        assert_eq!(std::fs::read(dir.join("config.ini.bak")).unwrap(), bytes);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn rename_and_delete_keep_rules_in_step() {
         let (mut m, dir) = model("names");
         let p = crate::config::Profile::default();

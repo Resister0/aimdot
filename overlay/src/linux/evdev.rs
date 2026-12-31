@@ -12,7 +12,7 @@ use crate::ctl::Ev;
 use crate::ipc_server::Send;
 use std::io::Read;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU16, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, Ordering};
 use std::sync::Mutex;
 
 const EV_KEY: u16 = 1;
@@ -146,13 +146,44 @@ pub fn start(send: Send, code: u16) -> &'static str {
             if before & bit != 0 && before & !bit == 0 {
                 send(Ev::Aim(false));
             }
+            // the settings said "Working" for good after that, and "only while aiming" never showed the crosshair again
+            send(Ev::AimDevices);
         });
     }
+    if readable > 0 {
+        return "ok";
+    }
+    wait_for_one(send, kind, want.clone());
     if want.is_empty() {
         "none"
-    } else if readable == 0 {
-        "no-permission"
     } else {
-        "ok"
+        "no-permission"
+    }
+}
+
+/// Nothing to read right now: one thread asleep until something in /dev/input changes, then `start` looks again.
+/// `seen` = what was there when it looked.
+fn wait_for_one(send: Send, kind: &'static str, seen: Vec<PathBuf>) {
+    use std::os::fd::AsRawFd;
+    static WAITING: AtomicBool = AtomicBool::new(false);
+    if WAITING.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let made = std::thread::Builder::new().name("evdev-wait".into()).stack_size(64 * 1024).spawn(move || {
+        let Some(ino) = super::keys::inotify() else { return };
+        // plugged in between the look and the watch
+        if devices(kind) == seen {
+            let mut p = libc::pollfd { fd: ino.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+            // SAFETY: one pollfd that lives on this stack, its descriptor is held by `ino`
+            while unsafe { libc::poll(&mut p, 1, -1) } < 0 {}
+        }
+        // its name under by-id and the right to read it come a moment after the device itself
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let _ = super::keys::inotify_names(ino.as_raw_fd());
+        WAITING.store(false, Ordering::Relaxed);
+        send(Ev::AimDevices);
+    });
+    if made.is_err() {
+        WAITING.store(false, Ordering::Relaxed);
     }
 }

@@ -36,12 +36,7 @@ fn connect() -> Option<Stream> {
     }
     #[cfg(windows)]
     {
-        let text = std::fs::read_to_string(paths::port_file()).ok()?;
-        let (port, token) = text.trim().split_once(' ')?;
-        let mut s = Stream::connect(("127.0.0.1", port.parse::<u16>().ok()?)).ok()?;
-        let _ = s.set_nodelay(true);
-        ipc::write_msg(&mut s, "hello", token).ok()?;
-        Some(s)
+        ipc::connect()
     }
 }
 
@@ -609,7 +604,7 @@ pub fn vk_of(text: &str) -> Option<u32> {
         return Some(0x30 + i as u32);
     }
     let fkeys = [K::F1, K::F2, K::F3, K::F4, K::F5, K::F6, K::F7, K::F8, K::F9, K::F10, K::F11, K::F12];
-    if let Some(i) = fkeys.iter().position(|k| char::from(k.clone()) == c) {
+    if let Some(i) = fkeys.iter().position(|k| char::from(*k) == c) {
         return Some(0x70 + i as u32);
     }
     let named = [
@@ -627,7 +622,7 @@ pub fn vk_of(text: &str) -> Option<u32> {
         (K::Return, 0x0D),
         (K::Pause, 0x13),
     ];
-    if let Some((_, v)) = named.iter().find(|(k, _)| char::from(k.clone()) == c) {
+    if let Some((_, v)) = named.iter().find(|(k, _)| char::from(*k) == c) {
         return Some(*v);
     }
     Some(match c {
@@ -735,6 +730,9 @@ fn main() {
         s.set_presets(ModelRc::from(presets.clone()));
         // Test hooks for screenshots on Linux: CROSSHAIR_UI_WINDOWS=1 shows the Windows-only parts, CROSSHAIR_PAGE=n
         s.set_is_windows(cfg!(windows) || std::env::var("CROSSHAIR_UI_WINDOWS").is_ok());
+        if update::from_an_update() {
+            s.set_page(2);
+        }
         if let Some(p) = std::env::var("CROSSHAIR_PAGE").ok().and_then(|v| v.parse().ok()) {
             s.set_page(p);
         }

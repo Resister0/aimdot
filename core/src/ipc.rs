@@ -61,3 +61,14 @@ pub fn token() -> String {
     }
     out
 }
+
+/// The running overlay's connection, with the hello it wants first (Windows; Linux has a socket file, paths.rs)
+#[cfg(windows)]
+pub fn connect() -> Option<std::net::TcpStream> {
+    let text = std::fs::read_to_string(crate::paths::port_file()).ok()?;
+    let (port, token) = text.trim().split_once(' ')?;
+    let mut s = std::net::TcpStream::connect(("127.0.0.1", port.parse::<u16>().ok()?)).ok()?;
+    let _ = s.set_nodelay(true);
+    write_msg(&mut s, "hello", token).ok()?;
+    Some(s)
+}

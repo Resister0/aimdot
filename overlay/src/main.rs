@@ -36,6 +36,10 @@ fn main() {
         }));
     }
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // an update asks whether the new version starts on this PC (core/src/updswap.rs)
+    if args.first().is_some_and(|a| a == "--selftest") {
+        return;
+    }
     // The zoom helper (Windows): a second process that owns the magnifier, started by the overlay (win/zoom_host.rs).
     #[cfg(windows)]
     if args.first().is_some_and(|a| a == "--zoom-host") {

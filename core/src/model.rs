@@ -29,13 +29,27 @@ pub struct Model {
     /// Per-game switch: what to go back to when the game leaves the front (overlay only).
     pub game_auto: Option<games::Auto>,
     last_saved: String,
+    /// The settings file was there and couldn't be read whole: it is kept as config.ini.bak before the first save.
+    keep_old: bool,
+}
+
+/// The settings file's text, and whether it was damaged or locked. One bad byte (or a locked file) used to mean the
+/// default crosshair, and the next save wrote that over every profile and game rule.
+fn read_config(path: &Path) -> (String, bool) {
+    match std::fs::read(path) {
+        Ok(b) => match String::from_utf8(b) {
+            Ok(s) => (s, false),
+            Err(e) => (String::from_utf8_lossy(e.as_bytes()).into_owned(), true),
+        },
+        Err(e) => (String::new(), e.kind() != std::io::ErrorKind::NotFound),
+    }
 }
 
 impl Model {
     pub fn new(dir: PathBuf, loader: Loader) -> Model {
         let img_dir = dir.join("images");
         let _ = std::fs::create_dir_all(&img_dir);
-        let text = std::fs::read_to_string(dir.join("config.ini")).unwrap_or_default();
+        let (text, keep_old) = read_config(&dir.join("config.ini"));
         let (set, cur, profiles) = config::parse(&text);
         let mut m = Model {
             name_buf: set.active_profile.clone(),
@@ -53,6 +67,7 @@ impl Model {
             hk_ok: [true; 8],
             game_auto: None,
             last_saved: text,
+            keep_old,
         };
         m.scan_images();
         m
@@ -81,14 +96,39 @@ impl Model {
 
     /// Writes the config if anything changed since the last save.
     pub fn save(&mut self) {
-        let s = config::serialize(&self.set, &self.cur, &self.profiles);
+        let s = self.disk_text();
         if s == self.last_saved {
             return;
         }
         let path = self.dir.join("config.ini");
         let tmp = self.dir.join("config.ini.tmp");
-        if std::fs::write(&tmp, &s).and_then(|_| std::fs::rename(&tmp, &path)).is_ok() {
+        // on the disk before it takes the old one's place: a power cut left an empty file
+        let write = || {
+            let mut f = std::fs::File::create(&tmp)?;
+            std::io::Write::write_all(&mut f, s.as_bytes())?;
+            f.sync_all()
+        };
+        if write().is_err() {
+            return;
+        }
+        if std::mem::take(&mut self.keep_old) {
+            let _ = std::fs::copy(&path, self.dir.join("config.ini.bak"));
+        }
+        if std::fs::rename(&tmp, &path).is_ok() {
             self.last_saved = s;
+        }
+    }
+
+    /// What goes into config.ini. While a game has its own crosshair on, that's the one from before the game: the PC
+    /// shut down (or Aimdot updated) in the middle of a game, and the next start had the game's crosshair everywhere.
+    fn disk_text(&self) -> String {
+        match &self.game_auto {
+            Some(a) if self.cur == a.loaded => {
+                let mut set = self.set.clone();
+                set.active_profile = a.before_name.clone();
+                config::serialize(&set, &a.before, &self.profiles)
+            }
+            _ => config::serialize(&self.set, &self.cur, &self.profiles),
         }
     }
 

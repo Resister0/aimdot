@@ -14,6 +14,9 @@ pub enum Ev {
     Gone(u64),
     /// Right mouse button (hide while aiming).
     Aim(bool),
+    /// Linux: the mouse (or keyboard) the aim button is read from went away, or one was plugged in while there was none.
+    #[cfg_attr(windows, allow(dead_code))]
+    AimDevices,
     /// 1 toggle, 2 next profile, 3 previous profile, 4 open settings (the original hotkey ids),
     /// 5..8 nudge the centre 1 px up / down / left / right.
     Hotkey(u32),
@@ -255,6 +258,7 @@ impl Ctl {
                     _ => {}
                 }
             }
+            Ev::AimDevices => out.aim = self.aim_needed(),
             Ev::Aim(held) => {
                 if held != self.aim_held {
                     self.aim_held = held;

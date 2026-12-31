@@ -366,7 +366,7 @@ component LayerLine inherits Rectangle {
             horizontal-stretch: 1;
             Text { text: root.l.name; font-size: 13.5px; color: root.l.visible ? T.text : T.dim; overflow: elide; }
             Text {
-                text: (root.l.effect != 0 ? root.l.effect-name + "  ·  " : "") + round(root.l.opacity * 100) + " %" + (root.l.tinted ? "  ·  one color" : "");
+                text: (root.l.effect != 0 ? root.l.effect-name + "  ·  " : "") + round(root.l.opacity * 100) + " %" + (root.l.tinted ? "  ·  one colour" : "");
                 font-size: 11.5px;
                 color: T.muted;
             }
@@ -384,7 +384,7 @@ export component PainterPage inherits VerticalLayout {
             padding-top: 4px;
             padding-bottom: 8px;
             Seg {
-                opts: [{ label: "Brush", value: 0 }, { label: "Eraser", value: 1 }, { label: "Fill", value: 2 }, { label: "Line", value: 3 }, { label: "Pick color", value: 4 }];
+                opts: [{ label: "Brush", value: 0 }, { label: "Eraser", value: 1 }, { label: "Fill", value: 2 }, { label: "Line", value: 3 }, { label: "Pick colour", value: 4 }];
                 value: Paint.tool;
                 picked(v) => { Paint.set-tool(v); }
             }
@@ -467,8 +467,8 @@ export component PainterPage inherits VerticalLayout {
             }
         }
         Row {
-            label: "One color";
-            sub: "Shows every pixel of the layer in that color.";
+            label: "One colour";
+            sub: "Shows every pixel of the layer in that colour.";
             HorizontalLayout {
                 spacing: 6px;
                 alignment: end;
@@ -482,7 +482,7 @@ export component PainterPage inherits VerticalLayout {
                     border-color: T.line;
                     TouchArea { mouse-cursor: pointer; clicked => { Paint.set-layer-tint(c); } }
                 }
-                Btn { y: (parent.height - self.height) / 2; text: "Own colors"; small: true; enabled: Paint.sel-tinted; clicked => { Paint.clear-layer-tint(); } }
+                Btn { y: (parent.height - self.height) / 2; text: "Own colours"; small: true; enabled: Paint.sel-tinted; clicked => { Paint.clear-layer-tint(); } }
             }
         }
         Row {
@@ -574,9 +574,9 @@ export component PainterPage inherits VerticalLayout {
         SwitchRow { label: "Centre marker"; on: Paint.centre; toggled(v) => { Paint.centre = v; } }
     }
     Card {
-        title: "Color";
+        title: "Colour";
         Swatches {
-            label: "Paint color";
+            label: "Paint colour";
             key: "color";
             value: Paint.color;
             colors: [#ffffff, #00ff7f, #39ff14, #00e5ff, #3b82f6, #ffe600, #ff9500, #ff2d55, #ff00ff, #000000];
@@ -602,7 +602,7 @@ export component PainterPage inherits VerticalLayout {
             toggled(v) => { Paint.set-outline(v); }
         }
         if Paint.outline: Swatches {
-            label: "Outline color";
+            label: "Outline colour";
             key: "outline";
             value: Paint.outline-color;
             colors: [#000000, #ffffff, #3a3a3a];
@@ -661,7 +661,7 @@ export component PainterPage inherits VerticalLayout {
             VerticalLayout {
                 spacing: 4px;
                 Row {
-                    label: "Crosshair color";
+                    label: "Crosshair colour";
                     sub: "Click it in the picture.";
                     Rectangle { y: (parent.height - self.height) / 2; width: 44px; height: 26px; border-radius: 8px; background: Paint.shot-key; border-width: 2px; border-color: T.hover; }
                 }
@@ -678,7 +678,7 @@ export component PainterPage inherits VerticalLayout {
                         moved(v) => { Paint.set-shot-tol(v); }
                     }
                 }
-                SwitchRow { label: "All in the paint color"; on: Paint.shot-one; toggled(v) => { Paint.set-shot-one(v); } }
+                SwitchRow { label: "All in the paint colour"; on: Paint.shot-one; toggled(v) => { Paint.set-shot-one(v); } }
                 HorizontalLayout {
                     padding-top: 4px;
                     spacing: 8px;
